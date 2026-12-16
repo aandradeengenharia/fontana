@@ -580,7 +580,7 @@ $('pfn').onclick=()=>{endProf();$('tools').querySelector('[data-t=s]').click()};
 /* ---------- interação ---------- */
 const TIPS={a:'Clique no modelo para marcar o lugar da anotação. Clique num número para abrir a anotação.',q:'Clique no modelo para ler a cota e o talude. '+(matchMedia('(pointer:coarse)').matches?'Arraste com um dedo para girar e com dois para mover e aproximar.':'Arraste para girar, botão direito para mover, roda para zoom.'),p:'Clique perto de um vértice para selecioná-lo. Shift soma à seleção.',f:'Clique numa quadra ou pista para selecionar a área contínua até a declividade limite. Shift soma à seleção.',l:'Clique para marcar os cantos. Enter ou duplo clique fecha o polígono, Esc cancela.',s:'Clique em dois pontos para criar o perfil. Depois arraste o plano para deslocar, ou as pontas A e B para girar e esticar.'};
 let tt;function tip(s,fica){clearTimeout(tt);$('tip').textContent=s||TIPS[tool];$('aj').textContent=TIPS[tool];if(s&&!fica)tt=setTimeout(()=>tip(),6000)}
-const TB=()=>document.querySelectorAll('[data-t]');TB().forEach(b=>b.onclick=()=>{tool=b.dataset.t;poly=[];painel(false);TB().forEach(c=>c.setAttribute('aria-pressed',c===b));$('flb').hidden=tool!=='f';dirty=true;tip()});
+const TB=()=>document.querySelectorAll('[data-t]');TB().forEach(b=>b.onclick=()=>{if(b.dataset.t==='s'&&prof)endProf();tool=b.dataset.t;poly=[];painel(false);TB().forEach(c=>c.setAttribute('aria-pressed',c===b));$('flb').hidden=tool!=='f';dirty=true;tip()});
 $('edi').ontoggle=()=>{const v=$('edi').open;$('vz').hidden=!v;if(!v&&'pfl'.includes(tool))$('tools').querySelector('[data-t=q]').click();if(!v&&selN)clearSel();layUI();dirty=true};
 $('clr').onclick=()=>{clearSel();info=null};
 $('lay').addEventListener('input',saveSes);$('lay').addEventListener('change',saveSes);
@@ -623,7 +623,7 @@ cv.onpointerup=e=>{
   else if(tool==='a')novaNota(h);
   else if(tool==='l')poly.push([h.x,h.y,h.z]);
   else if(tool==='s'){
-    if(prof&&prof.length>1)return tip('Arraste o plano para deslocar este perfil. Para criar outro, clique em Novo perfil.');
+    if(prof&&prof.length>1)return tip('Arraste o plano para deslocar este perfil. Para criar outro, clique em Perfil.');
     if(!prof)prof=[];
     prof.push([h.x,h.y,h.z]);
     if(prof.length===1)tip('Ponto A marcado. Clique agora no ponto B.');if(prof.length===2){if(Math.hypot(prof[1][0]-prof[0][0],prof[1][1]-prof[0][1])<.05)prof.pop();else{drawProf();saveSes();tip('Perfil criado. Arraste o plano para deslocar, ou as pontas A e B para girar e esticar.')}}
