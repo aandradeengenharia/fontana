@@ -323,6 +323,16 @@ function render(){
   overlay(q);
 }
 function loop(){requestAnimationFrame(loop);render()}
+function balao(g,s){ // cota de cada superfície visível no ponto clicado
+  const R=info.cotas.filter(c=>c.L?layers.includes(c.L)&&c.L.on:mainOn);if(!R.length)return;
+  const nm=t=>{g.font='13px Segoe UI, system-ui, sans-serif';if(g.measureText(t).width<=190)return t;while(t.length>1&&g.measureText(t+'…').width>190)t=t.slice(0,-1);return t.trim()+'…'};
+  const F='600 14px Segoe UI, system-ui, sans-serif',rows=R.map(c=>({n:nm(c.L?c.L.name:sname),z:'cota '+fmt(c.z,3)+' m',col:c.L?c.L.col:mainCol}));
+  let a=0,b=0;for(const q of rows){g.font='13px Segoe UI, system-ui, sans-serif';a=Math.max(a,g.measureText(q.n).width);g.font=F;b=Math.max(b,g.measureText(q.z).width)}
+  const w=Math.max(a+b+50,120),h=rows.length*21+29,x=Math.max(6,s[0]+14+w>W-6?Math.min(s[0]-14-w,W-6-w):s[0]+14),y=Math.max(6,Math.min(H-h-6,s[1]-h-10<6?s[1]+14:s[1]-h-10));
+  g.beginPath();g.roundRect(x,y,w,h,6);g.fillStyle='rgba(22,27,32,.94)';g.fill();g.strokeStyle='#5a6873';g.lineWidth=1;g.stroke();
+  rows.forEach((q,i)=>{const t=y+20+i*21;g.fillStyle=q.col;g.fillRect(x+10,t-10,10,10);g.font='13px Segoe UI, system-ui, sans-serif';g.fillStyle='#cfd8df';g.fillText(q.n,x+27,t);g.font=F;g.fillStyle='#fff';g.textAlign='right';g.fillText(q.z,x+w-10,t);g.textAlign='left'});
+  g.font='13px Segoe UI, system-ui, sans-serif';g.fillStyle='#9fadb9';g.fillText(info.lab,x+10,y+h-10);
+}
 function overlay(q){
   const g=$('ov').getContext('2d');g.setTransform(q,0,0,q,0,0);g.clearRect(0,0,W,H);
   const dot=(p,c,r=5)=>{if(!p)return;g.beginPath();g.arc(p[0],p[1],r,0,7);g.fillStyle=c;g.fill();g.strokeStyle='#10151a';g.lineWidth=1.5;g.stroke()};
@@ -349,7 +359,7 @@ function overlay(q){
       }
     }
   }
-  if(info){const s=proj(info.x,info.y,info.z);dot(s,'#fff',4);if(s&&info.lab){g.font='600 14px Segoe UI';g.strokeStyle='#10151a';g.lineWidth=4;g.lineJoin='round';g.strokeText(info.lab,s[0]+10,s[1]-8);g.fillStyle='#fff';g.fillText(info.lab,s[0]+10,s[1]-8)}}
+  if(info){const s=proj(info.x,info.y,info.z);dot(s,'#fff',4);if(s&&info.cotas)balao(g,s)}
   const k=Math.cos(cam.h)*18,j=-Math.sin(cam.h)*18,cx=W-40,cy=84;
   g.beginPath();g.moveTo(cx-j,cy+k);g.lineTo(cx+j,cy-k);g.strokeStyle='#e6ebef';g.lineWidth=2;g.stroke();dot([cx+j,cy-k],mainCol,4);
   g.fillStyle='#e6ebef';g.font='600 12px Segoe UI';g.fillText('N',cx+j*1.75-4,cy-k*1.75+4);
@@ -546,9 +556,10 @@ cv.onpointerup=e=>{
   const h=tool==='q'?pickAny(e.offsetX,e.offsetY):tool==='s'?pickAny(e.offsetX,e.offsetY)||pickPlane(e.offsetX,e.offsetY):pick(e.offsetX,e.offsetY);
   if(!h)return tip(tool!=='q'&&!mainOn?'A superfície em edição está escondida. Marque a caixinha dela em Superfícies.':'Clique sobre uma superfície.');dirty=true;
   if(tool==='q'){
-    info=h;const g=h.g,t=g>=10;h.lab=t?(g>=1000?'Quase vertical':'Talude '+prop(g)):prop(g)==='plano'?'Plano':fmt(g,1)+'%';
-    const ot=[...(h.L&&mainOn?[{name:sname,fs:T,x:X,y:Y,pz:Z,fv:vis}]:[]),...layers.filter(L=>L.on&&L!==h.L)];
-    tip((layers.length?(h.L?h.L.name:sname)+'\n':'')+(g>=1000?'Face quase vertical':`${t?'Talude '+prop(g)+' (V:H), ':'Declividade '}${fmt(g,1)}%${t?', ângulo '+fmt(Math.atan(g/100)*180/Math.PI,1)+'°':prop(g)==='plano'?'':' ('+prop(g)+')'}`)+`\nCota ${fmt(h.z,3)} m, E ${fmt(h.x+ox,3)}, N ${fmt(h.y+oy,3)}`+ot.map(L=>{const z=zAt(L,h.x,h.y);return `\n${L.name}: ${z===null?'sem malha aqui':`cota ${fmt(z,3)} m, ${fmt(Math.abs(h.z-z),3)} m ${z>h.z?'acima':'abaixo'}`}`}).join(''),true);
+    info=h;const g=h.g,t=g>=10;h.lab=t?(g>=1000?'Quase vertical':'Talude '+prop(g)):prop(g)==='plano'?'Plano':'Declividade '+fmt(g,1)+'%';
+    const ot=[...(h.L&&mainOn?[{name:sname,fs:T,x:X,y:Y,pz:Z,fv:vis}]:[]),...layers.filter(L=>L.on&&L!==h.L)].map(L=>({L,z:zAt(L,h.x,h.y)}));
+    h.cotas=[{L:h.L,z:h.z},...ot.filter(q=>q.z!==null).map(q=>({L:layers.includes(q.L)?q.L:undefined,z:q.z}))];
+    tip((layers.length?(h.L?h.L.name:sname)+'\n':'')+(g>=1000?'Face quase vertical':`${t?'Talude '+prop(g)+' (V:H), ':'Declividade '}${fmt(g,1)}%${t?', ângulo '+fmt(Math.atan(g/100)*180/Math.PI,1)+'°':prop(g)==='plano'?'':' ('+prop(g)+')'}`)+`\nCota ${fmt(h.z,3)} m, E ${fmt(h.x+ox,3)}, N ${fmt(h.y+oy,3)}`+ot.map(({L,z})=>{return `\n${L.name}: ${z===null?'sem malha aqui':`cota ${fmt(z,3)} m, ${fmt(Math.abs(h.z-z),3)} m ${z>h.z?'acima':'abaixo'}`}`}).join(''),true);
   }
   else if(tool==='l')poly.push([h.x,h.y,h.z]);
   else if(tool==='s'){
